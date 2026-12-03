@@ -7,7 +7,8 @@ using Clock = chrono::steady_clock;
 
 static const int MAXN = 96;
 static const double W_THREAT = 0.15, W_TOL = 0.05, SPREAD_MIN_GAIN = 0.5;
-static const int SPREAD_CANDIDATES = 4;
+static const int ROOT_SPREADS = 16;
+int SPREAD_CANDIDATES = 4;  // 16 pour nos candidats racine, 4 ailleurs (temps)
 static const double W_UNITS = 0.25;  // réserve d'unités dans l'évaluation de fin de rollout
 
 int N, E;
@@ -294,6 +295,7 @@ Out brTo(const Ctx& s, const Out& oppMove, const bool* oppCan) {
 
 Clock::time_point T0;
 double BUDGET;
+double HARD_MS = 40.0;  // aucun pas ne doit faire dépasser ce temps (limite 50 ms ; 1000 au tour 1)
 static inline double elapsed() { return chrono::duration<double, milli>(Clock::now() - T0).count(); }
 
 Out decideSearch(const Ctx& s) {
@@ -305,11 +307,15 @@ Out decideSearch(const Ctx& s) {
     }
     Ctx t = swapped(s);
     // candidats (moi) et réponses (adversaire)
-    Out myNaive = decideCore(s);
+    SPREAD_CANDIDATES = 4;
     Out opNaive = decideCore(t);
+    Out myNaive4 = decideCore(s);
+    Out opBR = brTo(t, myNaive4, s.can);          // adversaire niveau 2
+    SPREAD_CANDIDATES = ROOT_SPREADS;
+    Out myNaive = decideCore(s);
     Out myBR1 = brTo(s, opNaive, t.can);          // v5
-    Out opBR = brTo(t, myNaive, s.can);           // adversaire niveau 2
     Out myBR2 = brTo(s, opBR, t.can);             // v6
+    SPREAD_CANDIDATES = 4;
     Out opBR2 = brTo(t, myBR1, s.can);            // adversaire qui anticipe v5
     vector<Out> C = {myBR1, myBR2, myNaive};
     vector<Out> R = {opNaive, opBR, opBR2};
@@ -317,20 +323,28 @@ Out decideSearch(const Ctx& s) {
     vector<vector<double>> val(nC, vector<double>(nR, 0.0));
     vector<vector<double>> done(nC, vector<double>(nR, 0.0));
     // profondeur croissante tant qu'il reste du temps
+    if (elapsed() > HARD_MS * 0.5) {  // candidats déjà coûteux : pas de recherche
+        cerr << "garde-temps : BR1 direct" << endl;
+        return myBR1;
+    }
+    double stepCost = 0.0;  // pire coût observé d'un pas de rollout (ms)
     for (int depth = 0; depth <= 12; depth += (depth < 2 ? 1 : 2)) {
         bool complete = true;
         vector<vector<double>> cur(nC, vector<double>(nR, 0.0));
         for (int c = 0; c < nC && complete; c++)
             for (int r = 0; r < nR; r++) {
-                if (elapsed() > BUDGET) { complete = false; break; }
+                if (elapsed() > BUDGET || elapsed() + stepCost > HARD_MS) { complete = false; break; }
                 St s2 = root;
                 Out mv[2] = {C[c], R[r]};
                 stepSt(s2, mv);
                 for (int d = 0; d < depth && s2.turn < N; d++) {
-                    if (elapsed() > BUDGET) { complete = false; break; }
+                    double e0 = elapsed();
+                    if (e0 > BUDGET || e0 + stepCost > HARD_MS) { complete = false; break; }
                     Out m2[2] = {decideCore(ctxOf(s2, 0)), decideCore(ctxOf(s2, 1))};
                     stepSt(s2, m2);
+                    stepCost = max(stepCost, elapsed() - e0);
                 }
+                if (!complete) break;
                 cur[c][r] = evalSt(s2, 0);
             }
         if (!complete) break;
@@ -366,6 +380,7 @@ int main() {
         }
         T0 = Clock::now();
         BUDGET = (turn == 1) ? 400.0 : 30.0;
+        HARD_MS = (turn == 1) ? 800.0 : 40.0;
         Out o = decideSearch(s);
         double el = elapsed();
         cerr << "tour " << turn << " | " << el << " ms\n";
