@@ -3,3 +3,4 @@
 | Agent | Fichier | arena vs référence (50 parties) | timecheck pire tour | Changement |
 |---|---|---|---|---|
 | Codex | `odc/codex/c14.cpp` | vs `cpp/c12.exe`: 24 V / 11 N / 15 D, 59 %, écart +2.5 | 30.4 ms max (tour 1 : 51–63 ms) | Candidat racine d’expansion : relais classés par degré et front neutre à deux sauts |
+| Codex | `odc/codex/c15.cpp` | vs `cpp/c12.exe`: 28 V / 10 N / 12 D, 66 %, écart +3.6 ; vs c14 : 64 %, écart +1.9 | 30.4 ms max (tour 1 : 53–85 ms) | c14 + candidat racine sans attaques sur planètes contrôlées par l’adversaire |
