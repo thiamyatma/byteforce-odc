@@ -2,12 +2,12 @@
     python style.py log1.txt [log2.txt ...]   (cartes dans maps_loss/)"""
 import sys
 from collections import Counter
-from replay import load
+from replay import load, starts_for
 from sim import Game
 
 def profile(path):
     me, mp, moves = load(path)
-    g = Game(mp["n"], mp["edges"], [moves[0][0][0][0], moves[1][0][0][0]])
+    g = Game(mp["n"], mp["edges"], starts_for(path, me, mp, moves))
     deg = [len(a) for a in g.adj]
     P = {k: Counter() for k in (0, 1)}
     T = min(len(moves[0]), len(moves[1]))

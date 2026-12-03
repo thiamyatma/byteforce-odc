@@ -1,9 +1,9 @@
 import sys
-from replay import load
+from replay import load, starts_for
 from sim import Game
 def split(path):
     me, mp, moves = load(path)
-    g = Game(mp["n"], mp["edges"], [moves[0][0][0][0], moves[1][0][0][0]])
+    g = Game(mp["n"], mp["edges"], starts_for(path, me, mp, moves))
     res = {k: {"mine": 0, "theirs": 0, "neutral": 0} for k in (0, 1)}
     for t in range(min(len(moves[0]), len(moves[1]))):
         g.step([moves[0][t], moves[1][t]])

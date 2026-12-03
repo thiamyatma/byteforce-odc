@@ -1,4 +1,4 @@
-// c17 = c16 + W_MIN 0.5 (c16 : 0.65)
+// c20 = c16 + valeur de l'unité saignée dans nodeValue (W_BLEED 0.25). c16 = c15 (ROOT_SPREADS 12, W_MIN 0.65) + pas d'attaque sans capture (règle de c14a)
 #pragma GCC optimize("O3")
 #include <bits/stdc++.h>
 using namespace std;
@@ -9,7 +9,8 @@ static const double W_THREAT = 0.15, W_TOL = 0.05, SPREAD_MIN_GAIN = 0.5;
 static const int ROOT_SPREADS = 12;
 int SPREAD_CANDIDATES = 4;
 static const double W_UNITS = 0.25;
-static const double W_MIN = 0.5;
+static const double W_MIN = 0.65;
+static const double W_BLEED = 0.25;
 
 int N, E;
 vector<int> ADJ[MAXN];
@@ -36,10 +37,11 @@ double nodeValue(const Ctx& s, int q, const int* my) {
         int d = my[r] - s.op[r];
         if (d > 0) mineNb++; else if (d < 0) oppNb++;
     }
-    if (m > 0 && oppNb > mineNb) m--;
-    if (o > 0 && mineNb > oppNb) o--;
+    double bleed = 0.0;  // unité perdue (ou fait perdre) par la règle de voisinage
+    if (m > 0 && oppNb > mineNb) { m--; bleed -= W_BLEED; }
+    if (o > 0 && mineNb > oppNb) { o--; bleed += W_BLEED; }
     int own = sgn(m - o);
-    double v = own;
+    double v = own + bleed;
     if (own > 0) {
         int margin = m - o;
         if (margin <= 5 && opReach(s, q, my)) v -= W_THREAT * (6 - margin) / 6.0;

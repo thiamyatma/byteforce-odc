@@ -19,10 +19,52 @@ def load(path):
         moves[a].append((tg, sp))
     return me, mp, moves
 
+def infer_starts(mp, moves, final=None):
+    """Planètes de départ : (écart au score final du log, coups illégaux) minimal."""
+    n = mp["n"]
+    adj = [set() for _ in range(n)]
+    for a, b in mp["edges"]:
+        adj[a].add(b)
+        adj[b].add(a)
+    cands = [[s for s in range(n) if set(moves[k][0][0]) <= adj[s] | {s}] or list(range(n)) for k in (0, 1)]
+    best = None
+    for s0 in cands[0]:
+        for s1 in cands[1]:
+            if s0 == s1:
+                continue
+            g = Game(n, mp["edges"], [s0, s1])
+            bad = 0
+            for t in range(min(len(moves[0]), len(moves[1]))):
+                for k in (0, 1):
+                    can = g.can_assign(k)
+                    bad += sum(1 for p in moves[k][t][0] if not (0 <= p < n and can[p]))
+                g.step([moves[0][t], moves[1][t]])
+            sc = g.score()
+            diff = abs(sc[0] - final[0]) + abs(sc[1] - final[1]) if final else 0
+            if best is None or (diff, bad) < best[0]:
+                best = ((diff, bad), [s0, s1])
+    return best
+
+def final_score(path):
+    m = re.search(r"scores: 0=(-?\d+) 1=(-?\d+)", open(path, encoding="utf-8").read())
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+def starts_for(path, me, mp, moves):
+    """Départs [joueur 0, joueur 1] : lus dans STATE (parties avec dump) sinon déduits."""
+    st = re.search(r"STATE([^\n]*)", open(path, encoding="utf-8").read())  # parties avec dump : départ lu
+    if st:
+        cells = [tuple(map(int, c.split(","))) for c in st.group(1).split()]
+        ids = [next(i for i, c in enumerate(cells) if c[j] == 5 and c[j + 1] == 4) for j in (0, 2)]
+        (diff, bad), starts = (0, 0), [ids[0], ids[1]] if me == 0 else [ids[1], ids[0]]
+    else:
+        (diff, bad), starts = infer_starts(mp, moves, final_score(path))
+    if diff or bad: print(f"  ! rejeu incertain : écart score {diff}, coups illégaux {bad}")
+    return starts
+
 def run(path, verbose=False):
     me, mp, moves = load(path)
     n = mp["n"]
-    starts = [moves[0][0][0][0], moves[1][0][0][0]]
+    starts = starts_for(path, me, mp, moves)
     g = Game(n, mp["edges"], starts)
     deg = [len(a) for a in g.adj]
     rows = []

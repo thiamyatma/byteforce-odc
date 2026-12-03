@@ -1,12 +1,12 @@
 """Anatomie des attaques (unités posées sur une planète tenue par l'autre camp)."""
 import sys
 from collections import Counter, defaultdict
-from replay import load
+from replay import load, starts_for
 from sim import Game
 agg = {"me": defaultdict(list), "op": defaultdict(list)}
 for path in sys.argv[1:]:
     me, mp, moves = load(path)
-    g = Game(mp["n"], mp["edges"], [moves[0][0][0][0], moves[1][0][0][0]])
+    g = Game(mp["n"], mp["edges"], starts_for(path, me, mp, moves))
     for t in range(min(len(moves[0]), len(moves[1]))):
         acts = [moves[0][t], moves[1][t]]
         can = [g.can_assign(0), g.can_assign(1)]
