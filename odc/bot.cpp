@@ -1,3 +1,4 @@
+// c16 = c15 (ROOT_SPREADS 12, W_MIN 0.65) + pas d'attaque sans capture (règle de c14a)
 #pragma GCC optimize("O3")
 #include <bits/stdc++.h>
 using namespace std;
@@ -65,7 +66,9 @@ double allocate(const Ctx& s, int* my, int left, vector<char>& used, const vecto
             for (int r : ADJ[p]) region.push_back(r);
             double before = regionValue(s, region, my);
             double tc = used[p] ? 0.0 : W_TOL;
+            bool held = s.op[p] > my[p];  // planète tenue par l'adversaire
             for (int k = 1; k <= left; k++) {
+                if (held && my[p] + k <= s.op[p]) continue;  // attaque qui ne capture pas : interdite
                 my[p] += k;
                 double gain = regionValue(s, region, my) - before - tc;
                 my[p] -= k;
