@@ -21,7 +21,9 @@ for x in games:
     if not os.path.exists(p):
         open(p, "w", encoding="utf-8").write(get(f"/games/{x['game_id']}", True)); time.sleep(0.55)
     log = open(p, encoding="utf-8").read()
-    me = int(re.search(r"^  (\d) .*\(me", log, re.M).group(1))
+    m_me = re.search(r"^  (\d) .*\(me", log, re.M)
+    if not m_me: continue  # log incomplet ou page d'erreur
+    me = int(m_me.group(1))
     s = dict(kv.split('=') for kv in re.search(r"scores: (.*)", log).group(1).split())
     m, o = int(s[str(me)]), int(s[str(1 - me)])
     W += m > o; L += m < o; D += m == o
