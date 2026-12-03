@@ -6,6 +6,7 @@ Les bots tournent en sous-processus avec le vrai protocole stdin/stdout.
 """
 
 import json
+import os
 import random
 import statistics
 import subprocess
@@ -21,7 +22,7 @@ TURN_LIMIT_MS = 50
 def run_game(args):
     bot_a, bot_b, n, edges, starts = args
     g = sim.Game(n, edges, starts)
-    procs = [subprocess.Popen([sys.executable, b], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    procs = [subprocess.Popen([os.path.abspath(b)] if b.endswith(".exe") else [sys.executable, b], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, bufsize=1) for b in (bot_a, bot_b)]
     init = f"{n} {len(edges)}\n" + "".join(f"{a} {b}\n" for a, b in edges)
     for p in procs:

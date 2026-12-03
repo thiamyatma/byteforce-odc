@@ -44,9 +44,13 @@ def call(method, path, body=None):
     return 0, {"title": "abandon"}
 
 
-def play(code, agent_id, seed):
+def lang_of(path):
+    return "C++" if path.endswith(".cpp") else "Python3"
+
+
+def play(code, agent_id, seed, lang="Python3"):
     st, d = call("POST", f"/challenges/{CH}/test-games?wait=30",
-                 {"language": "Python3", "code": code, "opponents": [agent_id],
+                 {"language": lang, "code": code, "opponents": [agent_id],
                   "game_options": f"seed={seed}"})
     if st == 400:
         return None  # adversaire plus testable
@@ -91,7 +95,7 @@ def main():
         for seed in SEEDS[a.seed_offset:a.seed_offset + a.seeds]:
             rows = {}
             for b in a.bots:
-                r = play(codes[b], opp["agent_id"], seed)
+                r = play(codes[b], opp["agent_id"], seed, lang_of(b))
                 if r is None:
                     break
                 rows[b] = r
