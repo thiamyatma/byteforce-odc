@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+odc/logs/
+odc/battles.json
+odc/opponents.json
+odc/bench_*.txt
+tests/logs/
