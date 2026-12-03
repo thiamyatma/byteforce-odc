@@ -62,7 +62,8 @@ W_THREAT = 0.15  # pénalité d'une planète à moi qu'on peut me reprendre ce t
 W_TOL = 0.05  # coût d'entamer la tolérance d'une nouvelle planète
 SPREAD_MIN_GAIN = 0.5
 TIME_BUDGET = 0.020  # s : au-delà, on joue ce qu'on a (limite 50 ms)
-PREDICT_BUDGET = 0.007  # s : part du budget pour prédire le coup adverse
+LVL_NAIVE = 0.004  # s : notre coup naïf (vu par l'adversaire)
+LVL_OPP = 0.006  # s : meilleure réponse adverse
 
 
 def sign(v):
@@ -227,34 +228,43 @@ def swapped(s: State) -> State:
     return t
 
 
-def predict_op(s: State, deadline):
-    """Unités adverses après son coup prédit (notre glouton joué de son côté)."""
-    t = swapped(s)
-    lines = decide_core(t, deadline)
-    op = s.op[:]
+def apply_lines(s: State, units, can, lines):
+    """Applique 5 assignations + propagation à une copie de units."""
+    u = units[:]
     for x in lines[:5]:
         p = int(x)
-        if 0 <= p < s.n and t.can[p]:
-            op[p] += 1
+        if 0 <= p < s.n and can[p]:
+            u[p] += 1
     if lines[5] != "NONE":
         p = int(lines[5])
-        if op[p] >= 5:
-            op[p] -= 5
+        if u[p] >= 5:
+            u[p] -= 5
             for q in s.adj[p]:
-                op[q] += 1
-    return op
+                u[q] += 1
+    return u
+
+
+def predict_op(s: State, t_naive, t_opp):
+    """Niveau 2 : l'adversaire répond au mieux à notre coup naïf."""
+    my_naive = apply_lines(s, s.my, s.can, decide_core(s, t_naive))
+    t = swapped(s)
+    t.op = my_naive  # l'adversaire anticipe notre coup naïf
+    lines = decide_core(t, t_opp)
+    return apply_lines(s, s.op, t.can, lines)
 
 
 def decide(s: State) -> list:
     start = time.perf_counter()
-    total = 0.5 if s.turn == 1 else TIME_BUDGET
+    first = s.turn == 1
+    total = 0.5 if first else TIME_BUDGET
     try:
-        pred = predict_op(s, start + (0.15 if s.turn == 1 else PREDICT_BUDGET))
+        pred = predict_op(s, start + (0.1 if first else LVL_NAIVE),
+                          start + (0.2 if first else LVL_NAIVE + LVL_OPP))
     except Exception as exc:
         log("prediction KO", repr(exc))
         pred = s.op
     real_op = s.op
-    s.op = pred  # meilleure réponse au coup adverse prédit
+    s.op = pred
     try:
         return decide_core(s, start + total)
     finally:
