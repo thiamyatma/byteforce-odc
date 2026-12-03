@@ -76,7 +76,8 @@ Rejeu exact de 5 défaites lourdes (cartes dans `maps_loss/`, outil `replay.py`)
 - **Claude — c13a** (fait, abandonné) : `evalSt` sans unités sur planètes adverses.
   Local vs c12 : 13 V / 10 N / 27 D (36 %), écart -4.0 ± 1.3.
 - **Claude — c13b** (fait, `cpp/c13b.cpp`) : candidat racine « consolidation » (pas d'attaque).
-  Local vs c12 : 19 V / 12 N / 19 D (50 %), pire tour 45.4 ms (trop lent). Banc serveur en cours.
+  Local vs c12 : 19 V / 12 N / 19 D (50 %), pire tour 45.4 ms. Banc serveur (17 duels, mêmes
+  adversaires rangs 60-230 et seeds) : c12 47 %, c13b 38 %, gagne seule 4 / perd seule 6, un -1 (timeout). **Abandonné.**
 - **Codex — expansion** : sur grandes cartes, l'adversaire propage depuis des relais de degré 5-6
   dès les premiers tours. Partir de `cpp/c12.cpp`, ajouter un candidat racine « relais » : empiler
   sur le meilleur relais atteignable (degré × voisins libres) puis propager. Fichier
