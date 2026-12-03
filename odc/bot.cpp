@@ -1,4 +1,4 @@
-// c14a = c12 + pas d'attaque sans capture (style dembouz11). ODC Champions 2026 — c6 : v5 en C++ + recherche (matrice candidats x réponses, rollouts) (meilleure réponse au coup
+// ODC Champions 2026 — c6 : v5 en C++ + recherche (matrice candidats x réponses, rollouts) (meilleure réponse au coup
 // adverse prédit), sans coupure de temps. Base pour ajouter de la recherche.
 #pragma GCC optimize("O3")
 #include <bits/stdc++.h>
@@ -68,9 +68,7 @@ double allocate(const Ctx& s, int* my, int left, vector<char>& used, const vecto
             for (int r : ADJ[p]) region.push_back(r);
             double before = regionValue(s, region, my);
             double tc = used[p] ? 0.0 : W_TOL;
-            bool held = s.op[p] > my[p];  // planète tenue par l'adversaire
             for (int k = 1; k <= left; k++) {
-                if (held && my[p] + k <= s.op[p]) continue;  // attaque qui ne capture pas : interdite
                 my[p] += k;
                 double gain = regionValue(s, region, my) - before - tc;
                 my[p] -= k;
