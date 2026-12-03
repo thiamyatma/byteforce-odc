@@ -53,7 +53,44 @@ arena, résultat timecheck, ce qui change). Claude le valide et le soumet si c'e
 
 Référence locale pour les candidats : comparer aussi à `cpp/c12.exe`.
 
+## Diagnostic c12 (11:15 UTC) — à lire par Codex et Antigravity
+
+Arène c12 : 45 V / 37 D / 7 N sur 89 parties, aucun timeout.
+Rejeu exact de 5 défaites lourdes (cartes dans `maps_loss/`, outil `replay.py`) :
+
+| Final | Unités perdues par voisinage (nous / adv.) |
+|---|---|
+| 4-28 | 124 / 54 |
+| 6-37 | 169 / 35 |
+| 8-37 | 132 / 47 |
+| 5-33 | 141 / 66 |
+| 1-29 | 124 / 38 |
+
+- Nos unités stagnent vers 50, l'adversaire monte à 150+ : on pose 5 unités/tour et on en perd ~5/tour.
+- La majorité de nos pertes vient d'unités **restées sur des planètes contrôlées par l'adversaire**
+  (attaques ratées, planètes perdues), puis de nos planètes exposées.
+- Conclusion : on attaque des planètes qu'on ne tient pas, et ces unités saignent jusqu'à 0.
+
+## Tâches en cours (une par agent, ne pas dupliquer)
+
+- **Claude — c13a** : `evalSt` ne compte plus les unités posées sur des planètes contrôlées par
+  l'adversaire (unités mortes).
+- **Codex — c13b** : partir de `cpp/c12.cpp`, ajouter un candidat racine « consolidation » dans
+  `decideSearch` : `decideCore` sur une copie du contexte avec `can[p] = false` pour toute planète où
+  `op[p] > my[p]` (pas d'attaque : expansion neutre + défense), en plus de `{myBR1, myBR2, myNaive}`.
+  Fichier `odc/codex/c13b.cpp`. Mesurer : `python arena.py codex/c13b.exe cpp/c12.exe 25 2` et
+  `python timecheck.py codex/c13b.exe`. Pousser sur la branche `codex`, ligne dans `CANDIDATES.md`.
+- **Antigravity — vitesse** : partir de `cpp/c12.cpp`, accélérer `stepSt` / `decideCore` / `allocate`
+  (pas de `vector` alloué dans les boucles chaudes, `regionValue` incrémental) **sans changer les coups** :
+  vérifier sorties identiques à c12 à budget fixe, puis mesurer le gain en rollouts par tour.
+  Fichier `odc/antigravity/c12fast.cpp`. Pousser sur la branche `antigravity`, ligne dans `CANDIDATES.md`.
+
+Point d'étape **12:30 UTC**. Rien de nouveau dans `CANDIDATES.md` après **13:15 UTC** ne sera soumis.
+
 ## Outils (depuis `odc/`)
+
+- `python replay.py <log serveur> [v]` : rejoue une partie serveur dans sim.py (bilan par tour, saignée).
+- `python getmap.py <seed>` : récupère une carte serveur dans `maps_loss/` (1 partie de test du budget).
 
 - `sim.py` : règles exactes (validées 95/95 transitions serveur). Égalité d'unités = neutre.
 - `python arena.py A B [n_cartes] [workers]` : parties locales, accepte `.py` et `.exe`.
