@@ -48,8 +48,10 @@ arena, résultat timecheck, ce qui change). Claude le valide et le soumet si c'e
 | Version | Fichier | Arène |
 |---|---|---|
 | c7 (C++) | `odc/cpp/c7.cpp` | rang 181/498, score 28.52 |
-| c11 (C++, soumis 10:43 UTC) | `odc/cpp/c11.cpp` = `odc/bot.cpp` | en cours |
-| c12 (candidat) | `odc/cpp/c12.cpp` | non soumis |
+| c11 (C++) | `odc/cpp/c11.cpp` | rang 181/504, score 28.27 (57/96 victoires) |
+| **c12 (C++, soumis, actif)** | `odc/cpp/c12.cpp` = `odc/bot.cpp` | rang 171/509, score 28.44 (49/81 victoires) |
+
+Référence locale pour les candidats : comparer aussi à `cpp/c12.exe`.
 
 ## Outils (depuis `odc/`)
 
