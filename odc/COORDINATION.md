@@ -73,13 +73,14 @@ Rejeu exact de 5 défaites lourdes (cartes dans `maps_loss/`, outil `replay.py`)
 
 ## Tâches en cours (une par agent, ne pas dupliquer)
 
-- **Claude — c13a** : `evalSt` ne compte plus les unités posées sur des planètes contrôlées par
-  l'adversaire (unités mortes).
-- **Codex — c13b** : partir de `cpp/c12.cpp`, ajouter un candidat racine « consolidation » dans
-  `decideSearch` : `decideCore` sur une copie du contexte avec `can[p] = false` pour toute planète où
-  `op[p] > my[p]` (pas d'attaque : expansion neutre + défense), en plus de `{myBR1, myBR2, myNaive}`.
-  Fichier `odc/codex/c13b.cpp`. Mesurer : `python arena.py codex/c13b.exe cpp/c12.exe 25 2` et
-  `python timecheck.py codex/c13b.exe`. Pousser sur la branche `codex`, ligne dans `CANDIDATES.md`.
+- **Claude — c13a** (fait, abandonné) : `evalSt` sans unités sur planètes adverses.
+  Local vs c12 : 13 V / 10 N / 27 D (36 %), écart -4.0 ± 1.3.
+- **Claude — c13b** (fait, `cpp/c13b.cpp`) : candidat racine « consolidation » (pas d'attaque).
+  Local vs c12 : 19 V / 12 N / 19 D (50 %), pire tour 45.4 ms (trop lent). Banc serveur en cours.
+- **Codex — expansion** : sur grandes cartes, l'adversaire propage depuis des relais de degré 5-6
+  dès les premiers tours. Partir de `cpp/c12.cpp`, ajouter un candidat racine « relais » : empiler
+  sur le meilleur relais atteignable (degré × voisins libres) puis propager. Fichier
+  `odc/codex/c14.cpp`. Mesures : arena vs `cpp/c12.exe` (50 parties) + `timecheck.py` < 35 ms.
 - **Antigravity — vitesse** : partir de `cpp/c12.cpp`, accélérer `stepSt` / `decideCore` / `allocate`
   (pas de `vector` alloué dans les boucles chaudes, `regionValue` incrémental) **sans changer les coups** :
   vérifier sorties identiques à c12 à budget fixe, puis mesurer le gain en rollouts par tour.
@@ -90,7 +91,6 @@ Point d'étape **12:30 UTC**. Rien de nouveau dans `CANDIDATES.md` après **13:1
 ## Outils (depuis `odc/`)
 
 - `python replay.py <log serveur> [v]` : rejoue une partie serveur dans sim.py (bilan par tour, saignée).
-- `python getmap.py <seed>` : récupère une carte serveur dans `maps_loss/` (1 partie de test du budget).
 
 - `sim.py` : règles exactes (validées 95/95 transitions serveur). Égalité d'unités = neutre.
 - `python arena.py A B [n_cartes] [workers]` : parties locales, accepte `.py` et `.exe`.
