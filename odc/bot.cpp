@@ -9,7 +9,8 @@ static const int MAXN = 96;
 static const double W_THREAT = 0.15, W_TOL = 0.05, SPREAD_MIN_GAIN = 0.5;
 static const int ROOT_SPREADS = 16;
 int SPREAD_CANDIDATES = 4;  // 16 pour nos candidats racine, 4 ailleurs (temps)
-static const double W_UNITS = 0.25;  // réserve d'unités dans l'évaluation de fin de rollout
+static const double W_UNITS = 0.25;
+static const double W_MIN = 0.7;  // poids du pire cas dans le choix (prudence)  // réserve d'unités dans l'évaluation de fin de rollout
 
 int N, E;
 vector<int> ADJ[MAXN];
@@ -319,11 +320,35 @@ Out decideSearch(const Ctx& s) {
     Out opBR2 = brTo(t, myBR1, s.can);            // adversaire qui anticipe v5
     vector<Out> C = {myBR1, myBR2, myNaive};
     vector<Out> R = {opNaive, opBR, opBR2};
+    // réponse « défense » : l'adversaire renforce ses planètes que je peux prendre
+    {
+        vector<pair<int,int>> weak;  // (marge, planète)
+        for (int p = 0; p < N; p++) {
+            if (!(t.my[p] > t.op[p]) || !t.can[p]) continue;      // planète adverse, renforçable
+            if (!s.can[p]) continue;                                // que je peux atteindre
+            int margin = t.my[p] - t.op[p];
+            if (margin <= 5) weak.push_back({margin, p});
+        }
+        sort(weak.begin(), weak.end());
+        if (!weak.empty()) {
+            Out d;
+            d.sp = -1;
+            int left = 5;
+            for (auto& w : weak) {
+                int add = min(left, 6 - w.first);
+                for (int i = 0; i < add; i++) d.t.push_back(w.second);
+                left -= add;
+                if (!left) break;
+            }
+            while ((int)d.t.size() < 5) d.t.push_back(weak[0].second);
+            R.push_back(d);
+        }
+    }
     int nC = C.size(), nR = R.size();
     vector<vector<double>> val(nC, vector<double>(nR, 0.0));
     vector<vector<double>> done(nC, vector<double>(nR, 0.0));
     // profondeur croissante tant qu'il reste du temps
-    if (elapsed() > HARD_MS * 0.5) {  // candidats déjà coûteux : pas de recherche
+    if (elapsed() > (HARD_MS > 100 ? 400.0 : 12.0)) {  // candidats déjà coûteux : pas de recherche
         cerr << "garde-temps : BR1 direct" << endl;
         return myBR1;
     }
@@ -356,7 +381,7 @@ Out decideSearch(const Ctx& s) {
     for (int c = 0; c < nC; c++) {
         double mn = 1e18, sm = 0;
         for (int r = 0; r < nR; r++) { mn = min(mn, val[c][r]); sm += val[c][r]; }
-        double v = 0.5 * sm / nR + 0.5 * mn;
+        double v = (1.0 - W_MIN) * sm / nR + W_MIN * mn;
         if (v > bv + 1e-9) { bv = v; best = c; }
     }
     cerr << "choix " << best << " v=" << bv << "\n";
@@ -380,7 +405,7 @@ int main() {
         }
         T0 = Clock::now();
         BUDGET = (turn == 1) ? 400.0 : 30.0;
-        HARD_MS = (turn == 1) ? 800.0 : 40.0;
+        HARD_MS = (turn == 1) ? 800.0 : 34.0;
         Out o = decideSearch(s);
         double el = elapsed();
         cerr << "tour " << turn << " | " << el << " ms\n";
