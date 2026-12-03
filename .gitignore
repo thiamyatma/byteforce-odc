@@ -5,3 +5,5 @@ odc/battles.json
 odc/opponents.json
 odc/bench_*.txt
 tests/logs/
+*.exe
+odc/__pycache__/
