@@ -1,4 +1,4 @@
-// c20 = c16 + valeur de l'unité saignée dans nodeValue (W_BLEED 0.25). c16 = c15 (ROOT_SPREADS 12, W_MIN 0.65) + pas d'attaque sans capture (règle de c14a)
+// c20b = c20 avec W_BLEED 0.5. c16 = c15 (ROOT_SPREADS 12, W_MIN 0.65) + pas d'attaque sans capture (règle de c14a)
 #pragma GCC optimize("O3")
 #include <bits/stdc++.h>
 using namespace std;
@@ -10,7 +10,7 @@ static const int ROOT_SPREADS = 12;
 int SPREAD_CANDIDATES = 4;
 static const double W_UNITS = 0.25;
 static const double W_MIN = 0.65;
-static const double W_BLEED = 0.25;
+static const double W_BLEED = 0.5;
 
 int N, E;
 vector<int> ADJ[MAXN];
