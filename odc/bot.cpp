@@ -1,4 +1,4 @@
-// ODC Champions 2026 — c15 : expansion c14 + candidat racine de consolidation.
+// c17 = c16 + W_MIN 0.5 (c16 : 0.65)
 #pragma GCC optimize("O3")
 #include <bits/stdc++.h>
 using namespace std;
@@ -6,12 +6,10 @@ using Clock = chrono::steady_clock;
 
 static const int MAXN = 96;
 static const double W_THREAT = 0.15, W_TOL = 0.05, SPREAD_MIN_GAIN = 0.5;
-static const int ROOT_SPREADS = 16;
-int SPREAD_CANDIDATES = 4;  // 16 pour nos candidats racine, 4 ailleurs (temps)
+static const int ROOT_SPREADS = 12;
+int SPREAD_CANDIDATES = 4;
 static const double W_UNITS = 0.25;
-static const double W_EXPANSION = 0.65;
-bool EXPANSION_MODE = false;
-static const double W_MIN = 0.7;  // poids du pire cas dans le choix (prudence)  // réserve d'unités dans l'évaluation de fin de rollout
+static const double W_MIN = 0.5;
 
 int N, E;
 vector<int> ADJ[MAXN];
@@ -56,25 +54,6 @@ double regionValue(const Ctx& s, const C& region, const int* my) {
     return v;
 }
 
-// Valeur d'expansion : neutres accessibles depuis une frontière à nous seule.
-double expansionFrontierValue(const Ctx& s, const int* my) {
-    double v = 0.0;
-    for (int p = 0; p < N; ++p) {
-        if (my[p] != s.op[p]) continue;
-        bool mine = false, opp = false;
-        for (int q : ADJ[p]) {
-            if (my[q] > s.op[q]) mine = true;
-            else if (my[q] < s.op[q]) opp = true;
-        }
-        if (mine != opp) {
-            double value = 0.20 + 0.04 * ADJ[p].size();
-            v += mine ? value : -value;
-        }
-    }
-    return v;
-}
-
-// Glouton par unité. Modifie my et used. Renvoie le gain ; plan rempli.
 double allocate(const Ctx& s, int* my, int left, vector<char>& used, const vector<int>& cands, vector<int>& plan) {
     double total = 0;
     vector<int> region;
@@ -87,7 +66,9 @@ double allocate(const Ctx& s, int* my, int left, vector<char>& used, const vecto
             for (int r : ADJ[p]) region.push_back(r);
             double before = regionValue(s, region, my);
             double tc = used[p] ? 0.0 : W_TOL;
+            bool held = s.op[p] > my[p];  // planète tenue par l'adversaire
             for (int k = 1; k <= left; k++) {
+                if (held && my[p] + k <= s.op[p]) continue;  // attaque qui ne capture pas : interdite
                 my[p] += k;
                 double gain = regionValue(s, region, my) - before - tc;
                 my[p] -= k;
@@ -157,11 +138,8 @@ Out decideCore(const Ctx& s) {
     vector<char> used(N, 0);
     vector<int> plan;
     double gain = allocate(s, my, 5, used, cands, plan);
-    double baseFrontier = expansionFrontierValue(s, s.my);
     auto [sp, spGain] = bestSpread(s, my);
     double bestTotal = gain + (sp >= 0 ? spGain : 0.0);
-    if (EXPANSION_MODE)
-        bestTotal += W_EXPANSION * (expansionFrontierValue(s, my) - baseFrontier);
     Out best{plan, sp};
 
     auto frontier = [&](int c) {
@@ -172,29 +150,7 @@ Out decideCore(const Ctx& s) {
     vector<int> sc;
     for (int c = 0; c < N; c++)
         if (!ADJ[c].empty() && (s.my[c] >= 5 || s.can[c])) sc.push_back(c);
-    if (EXPANSION_MODE) {
-        double relayScore[MAXN] = {};
-        for (int c : sc) {
-            bool seen[MAXN] = {};
-            int open = 0, hostile = 0;
-            for (int q : ADJ[c]) {
-                int d = s.my[q] - s.op[q];
-                if (d == 0) {
-                    ++open;
-                    for (int z : ADJ[q]) if (z != c && s.my[z] == s.op[z]) seen[z] = true;
-                } else if (d < 0) {
-                    ++hostile;
-                }
-            }
-            double second = 0.0;
-            for (int q = 0; q < N; ++q)
-                if (seen[q]) second += 0.20 + 0.04 * ADJ[q].size();
-            relayScore[c] = 0.25 * ADJ[c].size() + 0.55 * open + 0.10 * second - 0.25 * hostile;
-        }
-        stable_sort(sc.begin(), sc.end(), [&](int a, int b) { return relayScore[a] > relayScore[b]; });
-    } else {
-        stable_sort(sc.begin(), sc.end(), [&](int a, int b) { return frontier(a) > frontier(b); });
-    }
+    stable_sort(sc.begin(), sc.end(), [&](int a, int b) { return frontier(a) > frontier(b); });
     for (int i = 0; i < (int)sc.size() && i < SPREAD_CANDIDATES; i++) {
         int c = sc[i];
         if (frontier(c) < 2) break;
@@ -209,11 +165,8 @@ Out decideCore(const Ctx& s) {
         double g = regionValue(s, region, my) - before - (need ? W_TOL : 0.0);
         vector<int> plan2;
         double g2 = allocate(s, my, 5 - need, used2, cands, plan2);
-        double total = g + g2;
-        if (EXPANSION_MODE)
-            total += W_EXPANSION * (expansionFrontierValue(s, my) - baseFrontier);
-        if (total > bestTotal + 1e-9) {
-            bestTotal = total;
+        if (g + g2 > bestTotal + 1e-9) {
+            bestTotal = g + g2;
             forced.insert(forced.end(), plan2.begin(), plan2.end());
             best = {forced, c};
         }
@@ -246,18 +199,6 @@ void applyOut(const Ctx& s, int* units, const bool* can, const Out& o) {
         for (int q : ADJ[o.sp]) units[q]++;
     }
 }
-
-Out decideV5(Ctx s) {
-    Ctx t = swapped(s);
-    Out lo = decideCore(t);
-    int pred[MAXN];
-    memcpy(pred, s.op, sizeof(int) * N);
-    applyOut(s, pred, t.can, lo);
-    memcpy(s.op, pred, sizeof(int) * N);
-    return decideCore(s);
-}
-
-// ------------------------------------------------------------ simulation exacte
 
 struct St { int u[2][MAXN]; int tol[2][MAXN]; int turn; };
 
@@ -325,13 +266,12 @@ double evalSt(const St& s, int me) {
     }
     int o = 1 - me;
     double v = (c[me] - c[o]) + W_UNITS * (un[me] - un[o]);
-    if (un[me] == 0) v -= 1000;  // plus d'unités = défaite immédiate
+    if (un[me] == 0) v -= 1000;
     if (un[o] == 0) v += 1000;
     if (s.turn >= N) v += (c[me] > c[o] ? 100 : (c[me] < c[o] ? -100 : 0));
     return v;
 }
 
-// BR d'un joueur à un coup adverse donné (appliqué à ses unités prédites)
 Out brTo(const Ctx& s, const Out& oppMove, const bool* oppCan) {
     Ctx c = s;
     int pred[MAXN];
@@ -343,7 +283,8 @@ Out brTo(const Ctx& s, const Out& oppMove, const bool* oppCan) {
 
 Clock::time_point T0;
 double BUDGET;
-double HARD_MS = 40.0;  // aucun pas ne doit faire dépasser ce temps (limite 50 ms ; 1000 au tour 1)
+double HARD_MS = 40.0;
+
 static inline double elapsed() { return chrono::duration<double, milli>(Clock::now() - T0).count(); }
 
 Out decideSearch(const Ctx& s) {
@@ -354,40 +295,23 @@ Out decideSearch(const Ctx& s) {
         root.tol[0][p] = s.myTol[p]; root.tol[1][p] = s.opTol[p];
     }
     Ctx t = swapped(s);
-    // candidats (moi) et réponses (adversaire)
     SPREAD_CANDIDATES = 4;
     Out opNaive = decideCore(t);
     Out myNaive4 = decideCore(s);
-    Out opBR = brTo(t, myNaive4, s.can);          // adversaire niveau 2
+    Out opBR = brTo(t, myNaive4, s.can);
     SPREAD_CANDIDATES = ROOT_SPREADS;
     Out myNaive = decideCore(s);
-    Out myBR1 = brTo(s, opNaive, t.can);          // v5
-    Out myBR2 = brTo(s, opBR, t.can);             // v6
-    EXPANSION_MODE = true;
-    Out myExpand = decideCore(s);
-    EXPANSION_MODE = false;
-    Ctx safe = s;
-    for (int p = 0; p < N; ++p)
-        if (safe.op[p] > safe.my[p]) safe.can[p] = false;
-    Out mySafe = decideCore(safe);
+    Out myBR1 = brTo(s, opNaive, t.can);
+    Out myBR2 = brTo(s, opBR, t.can);
     SPREAD_CANDIDATES = 4;
-    Out opBR2 = brTo(t, myBR1, s.can);            // adversaire qui anticipe v5
+    Out opBR2 = brTo(t, myBR1, s.can);
     vector<Out> C = {myBR1, myBR2, myNaive};
-    bool duplicateExpand = false;
-    for (const Out& a : C)
-        if (a.sp == myExpand.sp && a.t == myExpand.t) duplicateExpand = true;
-    if (!duplicateExpand) C.push_back(myExpand);
-    bool duplicateSafe = false;
-    for (const Out& a : C)
-        if (a.sp == mySafe.sp && a.t == mySafe.t) duplicateSafe = true;
-    if (!duplicateSafe) C.push_back(mySafe);
     vector<Out> R = {opNaive, opBR, opBR2};
-    // réponse « défense » : l'adversaire renforce ses planètes que je peux prendre
     {
-        vector<pair<int,int>> weak;  // (marge, planète)
+        vector<pair<int,int>> weak;
         for (int p = 0; p < N; p++) {
-            if (!(t.my[p] > t.op[p]) || !t.can[p]) continue;      // planète adverse, renforçable
-            if (!s.can[p]) continue;                                // que je peux atteindre
+            if (!(t.my[p] > t.op[p]) || !t.can[p]) continue;
+            if (!s.can[p]) continue;
             int margin = t.my[p] - t.op[p];
             if (margin <= 5) weak.push_back({margin, p});
         }
@@ -408,13 +332,10 @@ Out decideSearch(const Ctx& s) {
     }
     int nC = C.size(), nR = R.size();
     vector<vector<double>> val(nC, vector<double>(nR, 0.0));
-    vector<vector<double>> done(nC, vector<double>(nR, 0.0));
-    // profondeur croissante tant qu'il reste du temps
-    if (elapsed() > (HARD_MS > 100 ? 400.0 : 12.0)) {  // candidats déjà coûteux : pas de recherche
-        cerr << "garde-temps : BR1 direct" << endl;
+    if (elapsed() > (HARD_MS > 100 ? 400.0 : 12.0)) {
         return myBR1;
     }
-    double stepCost = 0.0;  // pire coût observé d'un pas de rollout (ms)
+    double stepCost = 0.0;
     for (int depth = 0; depth <= 12; depth += (depth < 2 ? 1 : 2)) {
         bool complete = true;
         vector<vector<double>> cur(nC, vector<double>(nR, 0.0));
@@ -446,7 +367,6 @@ Out decideSearch(const Ctx& s) {
         double v = (1.0 - W_MIN) * sm / nR + W_MIN * mn;
         if (v > bv + 1e-9) { bv = v; best = c; }
     }
-    cerr << "choix " << best << " v=" << bv << "\n";
     return C[best];
 }
 
